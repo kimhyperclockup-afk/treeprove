@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FieldCheck — ใบงานตรวจภาคสนาม</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* ============ APP UI ============ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Sarabun","Segoe UI",Roboto,sans-serif;
+  background:#0f1115;color:#e8eaed;-webkit-text-size-adjust:100%;
+}
+#app{max-width:780px;margin:0 auto;padding-bottom:40px}
+.topbar{
+  position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:rgba(15,17,21,.94);backdrop-filter:blur(10px);
+  border-bottom:1px solid #22262e;
+}
+.brand{font-weight:800;font-size:17px;letter-spacing:.02em}
+.pad{padding:16px}
+.btn{
+  border:1px solid #2d323c;background:#1a1e26;color:#e8eaed;padding:11px 15px;border-radius:12px;
+  font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s;
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,#2f6df6,#1f4fd8);border-color:#2f6df6;color:#fff}
+.btn.ghost{background:transparent;border-color:#2d323c;padding:8px 12px;font-size:13px}
+.btn.big{width:100%;padding:16px;font-size:16px}
+.btn.danger{background:#3a1418;border-color:#5a1f26;color:#ff9ba3}
+.sec{font-size:13px;color:#8b93a3;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:22px 0 10px}
+.empty{padding:34px 16px;text-align:center;color:#6d7684;font-size:14px;
+  border:1px dashed #2a2f38;border-radius:14px;background:#14171d}
+.card{
+  background:#161a21;border:1px solid #232833;border-radius:14px;padding:14px;margin-bottom:10px;
+  display:flex;align-items:center;gap:12px;cursor:pointer;
+}
+.card:active{background:#1b202a}
+.card-main{flex:1;min-width:0}
+.card-title{font-weight:700;font-size:15px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-sub{font-size:12px;color:#8b93a3}
+.icon-btn{background:transparent;border:none;color:#7b8494;font-size:17px;padding:8px;cursor:pointer;border-radius:10px}
+.icon-btn:active{background:#252a34;color:#ff8b95}
+/* form */
+.form{display:block;cursor:default}
+.lbl2{display:block;font-size:12px;color:#8b93a3;font-weight:600;margin:12px 0 6px}
+.lbl2:first-child{margin-top:0}
+.in{
+  width:100%;background:#0f1218;border:1px solid #2a2f38;color:#e8eaed;border-radius:11px;
+  padding:11px 12px;font-size:14px;font-family:inherit;outline:none;
+}
+.in:focus{border-color:#2f6df6;background:#101520}
+textarea.in{resize:vertical;min-height:46px;line-height:1.4}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* toolbar */
+.toolbar{display:flex;gap:10px;margin:16px 0}
+.toolbar .btn{flex:1;text-align:center}
+/* item */
+.item{
+  display:flex;gap:12px;background:#161a21;border:1px solid #232833;border-radius:14px;
+  padding:12px;margin-bottom:12px;
+}
+.thumb{
+  width:104px;height:104px;flex:0 0 104px;background:#0d1016;border:1px solid #2a2f38;
+  border-radius:11px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.item-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.item-head{display:flex;align-items:center;justify-content:space-between}
+.num{font-size:12px;font-weight:800;color:#5b93ff;letter-spacing:.04em}
+.item .in{padding:8px 10px;font-size:13px;border-radius:9px}
+.footbar{
+  position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 0;margin-top:16px;background:linear-gradient(to top,#0f1115 60%,rgba(15,17,21,0));
+}
+.count{font-size:13px;color:#8b93a3}
+/* busy + toast */
+.busy{position:fixed;inset:0;background:rgba(8,10,14,.8);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;z-index:99;backdrop-filter:blur(4px)}
+.busy.hidden{display:none}
+.spin{width:36px;height:36px;border:3px solid #2a2f38;border-top-color:#2f6df6;border-radius:50%;
+  animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#busyText{font-size:14px;color:#b9c1cf}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1f2530;
+  border:1px solid #333c4a;color:#e8eaed;padding:11px 18px;border-radius:12px;font-size:13px;
+  z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:tin .2s ease}
+@keyframes tin{from{opacity:0;transform:translate(-50%,10px)}}
+
+/* ============ PRINT PREVIEW ============ */
+#printWrap{position:fixed;inset:0;background:#0b0d11;overflow:auto;z-index:50;padding:0 16px 40px;display:none}
+#printWrap.show{display:block}
+.ptoolbar{position:sticky;top:0;display:flex;gap:10px;justify-content:center;padding:14px 0;
+  background:#0b0d11;z-index:2}
+#printArea{display:flex;flex-direction:column;align-items:center;gap:16px}
+
+/* ============ A4 PAGE ============ */
+.page{
+  width:210mm;height:296mm;padding:10mm 12mm 8mm;background:#fff;color:#000;
+  display:flex;flex-direction:column;position:relative;overflow:hidden;
+  font-family:-apple-system,"Sarabun","Segoe UI",Roboto,sans-serif;
+  box-shadow:0 10px 34px rgba(0,0,0,.55);
+  page-break-after:always;break-after:page;
+}
+.page:last-child{page-break-after:auto;break-after:auto}
+.page-head{
+  display:flex;justify-content:space-between;align-items:flex-start;
+  border-bottom:.5mm solid #000;padding-bottom:2mm;margin-bottom:3mm;
+  height:16mm;box-sizing:border-box;flex:0 0 auto;
+}
+.ph-title{font-size:11pt;font-weight:700;line-height:1.2}
+.ph-sub{font-size:7.5pt;color:#333;margin-top:1.2mm}
+.ph-badge{font-size:8pt;font-weight:700;border:.3mm solid #000;padding:.8mm 2mm;border-radius:1mm;white-space:nowrap}
+.rows{display:flex;flex-direction:column;gap:2mm;flex:1 1 auto;min-height:0}
+.row{
+  display:grid;grid-template-columns:57mm 44mm 32mm 52mm;
+  height:60mm;border:.35mm solid #000;box-sizing:border-box;overflow:hidden;
+}
+.cell{
+  padding:1.5mm;border-right:.25mm solid #999;box-sizing:border-box;overflow:hidden;
+  display:flex;flex-direction:column;min-width:0;
+}
+.cell:last-child{border-right:none}
+.mini{font-size:6.5pt;font-weight:700;color:#000;margin-bottom:1mm;flex:0 0 auto}
+.frame{position:relative;flex:1 1 auto;background:#f4f4f4;border:.25mm solid #bbb;min-height:0}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.lbl{font-size:6.5pt;font-weight:700;color:#555;margin-bottom:1mm;letter-spacing:.02em;flex:0 0 auto}
+.c-link .val{font-size:6.5pt;line-height:1.35;word-break:break-all;color:#000;overflow:hidden}
+.c-note .val{font-size:7pt;line-height:1.4;white-space:pre-wrap;word-break:break-word;color:#000;overflow:hidden;flex:1 1 auto}
+.qrbox{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0}
+.qrbox svg{width:26mm;height:26mm;display:block}
+.qr-none{font-size:7pt;color:#aaa}
+.page-foot{
+  flex:0 0 auto;text-align:center;font-size:7.5pt;color:#333;
+  padding-top:2mm;margin-top:auto;border-top:.25mm solid #bbb;
+}
+
+/* ============ PRINT MEDIA ============ */
+@media print{
+  @page{size:A4 portrait;margin:0}
+  html,body{background:#fff!important;margin:0;padding:0}
+  #app,.ptoolbar,.busy,.toast{display:none!important}
+  #printWrap{display:block!important;position:static!important;overflow:visible!important;
+    padding:0!important;background:#fff!important}
+  #printArea{zoom:1!important;display:block!important;gap:0!important}
+  .page{box-shadow:none!important;margin:0!important}
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">📋 FieldCheck</div>
+    <button class="btn ghost" id="navHome">หน้าแรก</button>
+  </header>
+  <div id="view"></div>
+</div>
+
+<div id="printWrap">
+  <div class="ptoolbar">
+    <button class="btn" id="btnBack">← กลับ</button>
+    <button class="btn primary" id="btnPrint">🖨️ พิมพ์ / บันทึก PDF</button>
+  </div>
+  <div id="printArea"></div>
+</div>
+
+<div id="busy" class="busy hidden"><div class="spin"></div><div id="busyText"></div></div>
+
+<script>
+/* ================= STORAGE ================= */
+const LS_KEY='fieldcheck.v1';
+const state={view:'home',jobId:null};
+let store=(()=>{try{return JSON.parse(localStorage.getItem(LS_KEY))||{jobs:[]}}catch(e){return{jobs:[]}}})();
+
+function save(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify(store));return true}
+  catch(e){return false}
+}
+let saveTimer=null;
+function saveSoon(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{if(!save())toast('บันทึกไม่สำเร็จ — พื้นที่จัดเก็บเต็ม')},300);
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function currentJob(){return store.jobs.find(j=>j.id===state.jobId)}
+
+/* ================= SMALL UI ================= */
+function toast(msg){
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2200);
+}
+function showBusy(txt){document.getElementById('busyText').textContent=txt||'กำลังทำงาน...';
+  document.getElementById('busy').classList.remove('hidden')}
+function hideBusy(){document.getElementById('busy').classList.add('hidden')}
+
+/* ================= HELPERS ================= */
+function fmtDate(d){
+  if(!d)return '-';
+  const dt=new Date(d+'T00:00:00');
+  if(isNaN(dt))return d;
+  return dt.toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'});
+}
+function compress(file,maxDim=1000,quality=0.72){
+  return new Promise((res,rej)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      let w=img.naturalWidth,h=img.naturalHeight;
+      const sc=Math.min(1,maxDim/Math.max(w,h));
+      w=Math.round(w*sc);h=Math.round(h*sc);
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const ctx=c.getContext('2d');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg',quality));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('อ่านรูปไม่สำเร็จ'))};
+    img.src=url;
+  });
+}
+function getGeo(){
+  return new Promise(resolve=>{
+    if(!navigator.geolocation)return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),
+      ()=>resolve(null),
+      {enableHighAccuracy:true,timeout:8000,maximumAge:30000}
+    );
+  });
+}
+function mapUrl(g){return `https://www.google.com/maps?q=${g.lat.toFixed(6)},${g.lng.toFixed(6)}`}
+
+/* ================= QR ================= */
+function qrSvg(text){
+  if(!text||typeof qrcode==='undefined')return '';
+  try{
+    const qr=qrcode(0,'M');
+    qr.addData(text);
+    qr.make();
+    const n=qr.getModuleCount();
+    let d='';
+    for(let r=0;r<n;r++){
+      for(let c=0;c<n;c++){
+        if(qr.isDark(r,c))d+=`M${c} ${r}h1v1h-1z`;
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+  }catch(e){return ''}
+}
+
+/* ================= VIEWS ================= */
+const view=document.getElementById('view');
+
+function renderHome(){
+  const jobs=store.jobs.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  view.innerHTML=`
+    <div class="pad">
+      <button class="btn primary big" id="newJob">＋ สร้างใบงานใหม่</button>
+      <div class="sec">ใบงานของฉัน</div>
+      ${jobs.length?jobs.map(j=>`
+        <div class="card" data-open="${j.id}">
+          <div class="card-main">
+            <div class="card-title">${esc(j.name||'ไม่มีชื่อ')}</div>
+            <div class="card-sub">${esc(j.inspector||'-')} • ${fmtDate(j.date)} • ${j.items.length} รูป</div>
+          </div>
+          <button class="icon-btn" data-del="${j.id}">🗑</button>
+        </div>`).join(''):`<div class="empty">ยังไม่มีใบงาน<br>กดปุ่มด้านบนเพื่อเริ่มสร้าง</div>`}
+    </div>`;
+}
+
+function itemHtml(it,i){
+  return `<div class="item" data-id="${it.id}">
+    <div class="thumb"><img src="${it.img}" alt=""></div>
+    <div class="item-body">
+      <div class="item-head">
+        <span class="num">จุดที่ ${i+1}</span>
+        <button class="icon-btn" data-delitem="${it.id}">🗑</button>
+      </div>
+      <input class="in" data-f="place" placeholder="ชื่อสถานที่" value="${esc(it.place||'')}">
+      <input class="in" data-f="url" placeholder="ลิงก์ Google Maps" value="${esc(it.url||'')}">
+      <textarea class="in" data-f="note" rows="2" placeholder="หมายเหตุ">${esc(it.note||'')}</textarea>
+    </div>
+  </div>`;
+}
+
+function renderJob(){
+  const j=currentJob();
+  if(!j){state.view='home';return renderHome()}
+  view.innerHTML=`
+  <div class="pad">
+    <div class="card form">
+      <label class="lbl2">ชื่อใบงาน</label>
+      <input class="in" id="fName" value="${esc(j.name||'')}" placeholder="เช่น ตรวจงานปรับปรุงอาคาร A">
+      <div class="two">
+        <div>
+          <label class="lbl2">ผู้ตรวจ</label>
+          <input class="in" id="fInspector" value="${esc(j.inspector||'')}" placeholder="ชื่อผู้ตรวจ">
+        </div>
+        <div>
+          <label class="lbl2">วันที่</label>
+          <input class="in" id="fDate" type="date" value="${j.date||''}">
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="addPhoto">📷 เพิ่มรูปภาพ</button>
+      <button class="btn" id="syncGeo">📍 ตำแหน่งล่าสุด</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+    <div class="items">
+      ${j.items.length?j.items.map((it,i)=>itemHtml(it,i)).join('')
+        :'<div class="empty">ยังไม่มีรูป<br>กด “เพิ่มรูปภาพ” เพื่อถ่ายรูปหน้างาน</div>'}
+    </div>
+
+    <div class="footbar">
+      <div class="count">${j.items.length} รูป • ${Math.ceil(j.items.length/4)||1} หน้า A4</div>
+      <button class="btn primary" id="goPrint">🖨️ ออกใบงาน A4</button>
+    </div>
+  </div>`;
+}
+
+/* ================= ACTIONS ================= */
+function openJob(id){
+  state.jobId=id;state.view='job';renderJob();
+  window.scrollTo(0,0);
+}
+function goHome(){
+  state.view='home';state.jobId=null;
+  document.getElementById('printWrap').classList.remove('show');
+  document.getElementById('app').style.display='';
+  renderHome();window.scrollTo(0,0);
+}
+
+async function handleFiles(files){
+  const j=currentJob();if(!j)return;
+  const list=Array.from(files).filter(f=>f.type.startsWith('image/'));
+  if(!list.length)return;
+  showBusy('กำลังประมวลผลรูป...');
+  const geo=await getGeo();
+  let ok=0;
+  for(const f of list){
+    try{
+      const img=await compress(f);
+      const n=j.items.length+1;
+      j.items.push({
+        id:uid(),img,
+        place:`จุดที่ ${n}`,
+        url: geo?mapUrl(geo):'',
+        note:''
+      });
+      ok++;
+    }catch(e){}
+  }
+  const saved=save();
+  hideBusy();
+  renderJob();
+  if(!saved)toast('บันทึกไม่สำเร็จ — พื้นที่จัดเก็บเต็ม');
+  else toast(`เพิ่ม ${ok} รูปแล้ว${geo?' • ใส่พิกัดอัตโนมัติ':''}`);
+}
+
+async function syncGeo(){
+  const j=currentJob();if(!j)return;
+  showBusy('กำลังหาตำแหน่ง...');
+  const g=await getGeo();
+  hideBusy();
+  if(!g){alert('ไม่สามารถหาตำแหน่งได้\nกรุณาอนุญาตการเข้าถึงตำแหน่ง หรือวางลิงก์ Google Maps เอง');return}
+  const url=mapUrl(g);
+  let n=0;
+  j.items.forEach(it=>{if(!it.url){it.url=url;n++}});
+  save();renderJob();
+  toast(n?`อัปเดต ${n} รูป`:'ทุกรูปมีลิงก์อยู่แล้ว');
+}
+
+/* ================= PRINT ================= */
+const printWrap=document.getElementById('printWrap');
+const printArea=document.getElementById('printArea');
+
+function emptyRow(){
+  return `<div class="row">
+    <div class="cell c-photo"><div class="mini">&nbsp;</div><div class="frame"></div></div>
+    <div class="cell c-link"></div>
+    <div class="cell c-qr"></div>
+    <div class="cell c-note"></div>
+  </div>`;
+}
+
+function rowHtml(it,idx){
+  const url=it.url||'';
+  const qr=qrSvg(url);
+  return `<div class="row">
+    <div class="cell c-photo">
+      <div class="mini">จุดที่ ${idx}</div>
+      <div class="frame"><img src="${it.img}" alt=""></div>
+    </div>
+    <div class="cell c-link">
+      <div class="lbl">Google Maps</div>
+      <div class="val">${url?esc(url):'-'}</div>
+    </div>
+    <div class="cell c-qr">
+      <div class="lbl">QR Code</div>
+      <div class="qrbox">${qr||'<span class="qr-none">-</span>'}</div>
+    </div>
+    <div class="cell c-note">
+      <div class="lbl">หมายเหตุ</div>
+      <div class="val">${esc(it.note||'')}</div>
+    </div>
+  </div>`;
+}
+
+function renderPages(j){
+  const PER=4;
+  const total=Math.max(1,Math.ceil(j.items.length/PER));
+  let html='';
+  for(let p=0;p<total;p++){
+    const slice=j.items.slice(p*PER,(p+1)*PER);
+    let rows='';
+    for(let i=0;i<PER;i++){
+      rows+= slice[i] ? rowHtml(slice[i],p*PER+i+1) : emptyRow();
+    }
+    html+=`<div class="page">
+      <div class="page-head">
+        <div>
+          <div class="ph-title">${esc(j.name||'ใบงานตรวจงานภาคสนาม')}</div>
+          <div class="ph-sub">ผู้ตรวจ: ${esc(j.inspector||'-')} &nbsp;•&nbsp; วันที่: ${fmtDate(j.date)}</div>
+        </div>
+        <div class="ph-badge">หน้า ${p+1} / ${total}</div>
+      </div>
+      <div class="rows">${rows}</div>
+      <div class="page-foot">หน้า ${p+1} จาก ${total}</div>
+    </div>`;
+  }
+  printArea.innerHTML=html;
+}
+
+function fitPreview(){
+  const first=printArea.querySelector('.page');
+  if(!first)return;
+  const baseW=210*96/25.4; // ~793.7px
+  const avail=printWrap.clientWidth-32;
+  const z=Math.max(0.22,Math.min(1,avail/baseW));
+  printArea.style.zoom=z;
+}
+
+function openPrint(){
+  const j=currentJob();if(!j)return;
+  if(!j.items.length){toast('ยังไม่มีรูปให้พิมพ์');return}
+  renderPages(j);
+  document.getElementById('app').style.display='none';
+  printWrap.classList.add('show');
+  printWrap.scrollTop=0;
+  requestAnimationFrame(fitPreview);
+}
+function closePrint(){
+  printWrap.classList.remove('show');
+  document.getElementById('app').style.display='';
+  renderJob();
+}
+
+/* ================= EVENTS ================= */
+view.addEventListener('click',e=>{
+  const delItem=e.target.closest('[data-delitem]');
+  if(delItem){
+    const j=currentJob();if(!j)return;
+    const id=delItem.dataset.delitem;
+    j.items=j.items.filter(x=>x.id!==id);
+    save();renderJob();return;
+  }
+  const delJob=e.target.closest('[data-del]');
+  if(delJob){
+    e.stopPropagation();
+    const id=delJob.dataset.del;
+    if(confirm('ลบใบงานนี้และรูปทั้งหมด?')){
+      store.jobs=store.jobs.filter(x=>x.id!==id);
+      save();renderHome();
+    }
+    return;
+  }
+  const openEl=e.target.closest('[data-open]');
+  if(openEl){openJob(openEl.dataset.open);return}
+
+  if(e.target.closest('#newJob')){
+    const j={id:uid(),name:'',inspector:'',date:new Date().toISOString().slice(0,10),
+             items:[],createdAt:Date.now()};
+    store.jobs.push(j);save();openJob(j.id);
+    setTimeout(()=>document.getElementById('fName')?.focus(),200);
+    return;
+  }
+  if(e.target.closest('#addPhoto')){
+    document.getElementById('fileInput')?.click();return;
+  }
+  if(e.target.closest('#syncGeo')){syncGeo();return}
+  if(e.target.closest('#goPrint')){openPrint();return}
+});
+
+view.addEventListener('change',e=>{
+  if(e.target.id==='fileInput'){
+    handleFiles(e.target.files);
+    e.target.value='';
+  }
+});
+
+view.addEventListener('input',e=>{
+  const j=currentJob();if(!j)return;
+  const t=e.target;
+  if(t.id==='fName'){j.name=t.value;saveSoon();return}
+  if(t.id==='fInspector'){j.inspector=t.value;saveSoon();return}
+  if(t.id==='fDate'){j.date=t.value;saveSoon();return}
+  if(t.dataset.f){
+    const wrap=t.closest('.item');
+    if(!wrap)return;
+    const it=j.items.find(x=>x.id===wrap.dataset.id);
+    if(it){it[t.dataset.f]=t.value;saveSoon()}
+  }
+});
+
+document.getElementById('navHome').addEventListener('click',goHome);
+document.getElementById('btnBack').addEventListener('click',closePrint);
+document.getElementById('btnPrint').addEventListener('click',()=>window.print());
+window.addEventListener('resize',()=>{if(printWrap.classList.contains('show'))fitPreview()});
+window.addEventListener('beforeprint',()=>{printArea.style.zoom=''});
+window.addEventListener('afterprint',()=>{if(printWrap.classList.contains('show'))fitPreview()});
+
+/* ================= BOOT ================= */
+renderHome();
+</script>
+</body>
+</html>
